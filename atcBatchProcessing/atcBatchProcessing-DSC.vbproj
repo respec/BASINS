@@ -204,6 +204,10 @@
       <Name>atcTimeseriesBaseflow-DSC</Name>
       <Private>False</Private>
     </ProjectReference>
+    <ProjectReference Include="..\atcTimeseriesCSV_USGS\atcTimeseriesCSV_USGS-DSC.vbproj">
+      <Project>{8c5f08ad-ba31-4b4f-a5b6-42d6138eee1f}</Project>
+      <Name>atcTimeseriesCSV_USGS-DSC</Name>
+    </ProjectReference>
     <ProjectReference Include="..\atcTimeseriesRDB\atcTimeseriesRDB-DSC.vbproj">
       <Project>{82530a5b-ff39-4b9f-8a04-881468dfc662}</Project>
       <Name>atcTimeseriesRDB-DSC</Name>

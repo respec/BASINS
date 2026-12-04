@@ -101,6 +101,42 @@ Public Class clsBatchUtil
         Return lGroup
     End Function
 
+    Public Shared Function ReadTSFromCSV(ByVal aCSVFile As String, Optional ByVal aFindThese As atcDataAttributes = Nothing) As atcTimeseriesGroup
+        Dim lCSVReader As New atcTimeseriesCSV_USGS.atcTimeseriesCSV_USGS()
+        Dim lGroup As atcTimeseriesGroup = Nothing
+        Try
+            If lCSVReader.Open(aCSVFile) Then
+                lGroup = New atcTimeseriesGroup()
+                Dim lConsFind As String = aFindThese.GetValue("Constituent", "").ToString().ToLower()
+                Dim lArrNames() As String
+                If Not String.IsNullOrEmpty(lConsFind) Then
+                    lArrNames = lConsFind.Split(",")
+                    Dim lCons As String
+                    For Each lTS As atcTimeseries In lCSVReader.DataSets
+                        lCons = lTS.Attributes.GetValue("Constituent").ToString
+                        For Each lName As String In lArrNames
+                            lName = lName.Trim()
+                            If Not String.IsNullOrEmpty(lName) AndAlso String.Compare(lCons, lName, True) = 0 Then
+                                lGroup.Add(lTS.Clone)
+                                Exit For
+                            End If
+                        Next
+                    Next
+                End If
+            End If
+        Catch ex As Exception
+            'Logger.Dbg("Exception:" & ex.Message & vbCrLf &
+            '           "Traceback:" & ex.StackTrace & vbCrLf &
+            '           "Specification:'" & aSpecification & "'" & vbCrLf &
+            '           "SpecificationNew:" & aNewSource.Specification & vbCrLf &
+            '           "Source Name:" & aNewSource.Name)
+            Logger.Msg("Problem reading data from specified file: " & aCSVFile)
+        End Try
+        lCSVReader.Clear()
+        lCSVReader = Nothing
+        Return lGroup
+    End Function
+
     Public Shared Function BuildStationsInfo(ByVal aDataGroup As atcTimeseriesGroup) As ArrayList
         Dim lStationsInfo As New atcUtility.atcCollection()
         Dim lStationInfo As String = ""

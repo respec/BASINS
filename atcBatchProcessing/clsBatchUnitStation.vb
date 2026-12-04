@@ -4,7 +4,8 @@ Imports System.Xml
 
 Public Class clsBatchUnitStation
     Public StationID As String
-    Public DataSource As atcTimeseriesRDB.atcTimeseriesRDB
+    'Public DataSource As atcTimeseriesRDB.atcTimeseriesRDB
+    Public DataSource As atcTimeseriesSource
     Public BFInputs As atcDataAttributes = New atcDataAttributes() 'Batch File Inputs
     Public Message As String = ""
     Public NeedToDownloadData As Boolean = True
@@ -106,7 +107,7 @@ Public Class clsBatchUnitStation
             Else
                 Message = atcUtility.ReadableFromXML(lResult)
             End If
-            Dim lBaseFilename As String = "NWIS_discharge_" & StationID & ".rdb"
+            Dim lBaseFilename As String = "NWIS_discharge_" & StationID & ".rdb"   'will need to update for csv
             Dim lDataFilename As String = IO.Path.Combine(SiteInfoDir, "NWIS\" & lBaseFilename)
             If IO.File.Exists(lDataFilename) Then
                 StationDataFilename = lDataFilename
@@ -131,7 +132,8 @@ Public Class clsBatchUnitStation
 
     Public Sub ReadData()
         If DataSource Is Nothing Then
-            DataSource = New atcTimeseriesRDB.atcTimeseriesRDB()
+            'DataSource = New atcTimeseriesRDB.atcTimeseriesRDB()
+            DataSource = New atcTimeseriesSource
         Else
             DataSource.Clear()
         End If

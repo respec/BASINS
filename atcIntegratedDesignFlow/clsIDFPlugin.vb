@@ -208,7 +208,7 @@ Public Class clsIDFPlugin
                 Dim lStationsAreSelected As Boolean = False
                 Dim lMapLayer As IMapFeatureLayer = Nothing
                 For Each lMapLayer In GetFeatureLayers(Nothing)
-                    If lMapLayer.LegendText.ToLower.Contains("nwis daily discharge stations") Then
+                    If lMapLayer.LegendText.ToLower.Contains("nwis daily discharge stations") Or lMapLayer.LegendText.ToLower.Contains("usgs daily discharge stations") Then
                         Dim lstnSelected = NumSelectedFeatures(lMapLayer)
                         'lHandled = True
                         If lstnSelected < 2 Then
@@ -225,7 +225,7 @@ Public Class clsIDFPlugin
                     Dim lFieldIndex As Integer = GetFieldIndexByName(lMapLayer, "site_no")
                     Dim lFieldIndex_nm As Integer = GetFieldIndexByName(lMapLayer, "station_nm")
                     If lFieldIndex < 0 Then
-                        Logger.Msg("NWIS gage station map layer lacks station ID field." + vbCrLf +
+                        Logger.Msg("Gage station map layer lacks station ID field." + vbCrLf +
                            "Cannot generate batch spec file from selected gages from map", lBatchTitle)
                         Exit Sub
                     End If
