@@ -610,6 +610,10 @@ Public Class clsBatchBFSpec
         Else
             Dim lDataDir As String = GlobalSettings.GetValue(BFBatchInputNames.DataDir, "")
             Dim lDataFilenameInCache As String = IO.Path.Combine(lDataDir, "NWIS\NWIS_discharge_" & aStation.StationID & ".rdb")
+            'use rdb name if that file exists for legacy purposes, otherwise use csv
+            If Not FileExists(lDataFilenameInCache) Then
+                lDataFilenameInCache = IO.Path.Combine(lDataDir, "discharge_" & aStation.StationID & ".csv")
+            End If
             Dim lUseCached As Boolean = GlobalSettings.GetValue(BFBatchInputNames.UseCache, False)
             If lUseCached AndAlso IO.File.Exists(lDataFilenameInCache) Then
                 aStation.SiteInfoDir = BFBatchInputNames.DataDir
@@ -648,9 +652,16 @@ Public Class clsBatchBFSpec
 
         Dim lDataReady As Boolean = False
         If aStation.DataSource Is Nothing Then
-            aStation.DataSource = New atcTimeseriesRDB.atcTimeseriesRDB()
-            If aStation.DataSource.Open(lDataFilename) Then
-                lDataReady = True
+            If FileExt(lDataFilename).ToLower = "rdb" Then
+                aStation.DataSource = New atcTimeseriesRDB.atcTimeseriesRDB()
+                If aStation.DataSource.Open(lDataFilename) Then
+                    lDataReady = True
+                End If
+            Else
+                aStation.DataSource = New atcTimeseriesCSV_USGS.atcTimeseriesCSV_USGS()
+                If aStation.DataSource.Open(lDataFilename) Then
+                    lDataReady = True
+                End If
             End If
         End If
         If Not lDataReady Then

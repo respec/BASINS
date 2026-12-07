@@ -2718,7 +2718,7 @@ Public Module modBaseflowUtil
                 End If
                 With lTsGroupToReport
                     .Add("RateDaily", lTsDaily)
-                    If lTsDaily.numValues = lTsDailyDepth.numValues Then
+                    If lTsDailyDepth IsNot Nothing AndAlso lTsDaily.numValues = lTsDailyDepth.numValues Then
                         .Add("DepthDaily", lTsDailyDepth)
                     Else
                         .Add("DepthDaily", lTsDaily * lConversionFactor)

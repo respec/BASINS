@@ -58,7 +58,7 @@ Public Class clsUSGSBaseflowPlugin
 #If GISProvider = "DotSpatial" Then
             Dim lMapLayer As IMapFeatureLayer = Nothing
             For Each lMapLayer In GetFeatureLayers(Nothing)
-                If lMapLayer.LegendText.ToLower.Contains("nwis daily discharge stations") Then
+                If lMapLayer.LegendText.ToLower.Contains("daily discharge stations") Then
                     lgisLayerFound = True
                     lstnSelected = NumSelectedFeatures(lMapLayer)
                     'lHandled = True
@@ -98,7 +98,7 @@ Public Class clsUSGSBaseflowPlugin
 #End If
                 End If
             Else
-                lContAction = Logger.MsgCustomOwned("Could not find stream gage station GIS layer: NWIS Daily Discharge Stations." & vbCrLf &
+                lContAction = Logger.MsgCustomOwned("Could not find stream gage station GIS layer: Daily Discharge Stations." & vbCrLf &
                                                     "Continue?", lBatchTitle, Nothing, New String() {"Yes", "No"})
                 If lContAction = "No" Then
                     Return Nothing
@@ -111,7 +111,7 @@ Public Class clsUSGSBaseflowPlugin
             Dim lFieldIndex As Integer = GetFieldIndexByName(lMapLayer, "site_no")
             Dim lFieldIndex_nm As Integer = GetFieldIndexByName(lMapLayer, "station_nm")
             If lFieldIndex < 0 Then
-                Logger.Msg("NWIS gage station map layer lacks station ID field." + vbCrLf +
+                Logger.Msg("USGS gage station map layer lacks station ID field." + vbCrLf +
                            "Cannot generate batch spec file from selected gages from map", lBatchTitle)
                 Return Nothing
             End If

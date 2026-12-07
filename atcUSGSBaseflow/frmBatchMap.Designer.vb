@@ -77,7 +77,7 @@ Partial Class frmBatchMap
         Me.btnBrowseDataDir.Name = "btnBrowseDataDir"
         Me.btnBrowseDataDir.Size = New System.Drawing.Size(89, 23)
         Me.btnBrowseDataDir.TabIndex = 2
-        Me.btnBrowseDataDir.Text = "Browse NWIS"
+        Me.btnBrowseDataDir.Text = "Browse"
         Me.btnBrowseDataDir.UseVisualStyleBackColor = True
         '
         'treeBFGroups

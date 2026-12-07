@@ -47,14 +47,49 @@ Public Class clsBatchUtil
     End Property
 
     Public Shared Sub DownloadData(ByVal aStationList As atcCollection, Optional ByVal Args As atcDataAttributes = Nothing)
-        Logger.Status("LABEL TITLE BASINS Data Download")
-        'Dim lQuery As New XmlDocument
-        'Dim lNode As XmlNode
-        'lQuery.LoadXml(XML(aStationList))
-        'lNode = lQuery.FirstChild.FirstChild
-        'Dim lResult As String = D4EMNWISDataExtension.GetDailyDischarge(lNode)
+        System.Windows.Forms.Cursor.Current = System.Windows.Forms.Cursors.WaitCursor
+        Logger.Status("SHOW")
+        Logger.Status("Downloading with hydrologic_toolbox_data_retrieval_cli.exe")
         Dim lQuery As String = XML(aStationList, Args)
-        Dim lResult As String = atcD4EMLauncher.Execute(lQuery)
+        'Dim lResult As String = atcD4EMLauncher.Execute(lQuery)
+        Dim lResult As String = Nothing
+        Dim lPathChar As String = IO.Path.DirectorySeparatorChar
+
+        'pbd adding for new API here
+        Dim lWaterToolboxExe As String = IO.Path.Combine(PathNameOnly(Reflection.Assembly.GetEntryAssembly.Location), "hydrologic_toolbox_data_retrieval_cli") & lPathChar & "hydrologic_toolbox_data_retrieval_cli.exe"
+        If Not FileExists(lWaterToolboxExe) Then
+            lWaterToolboxExe = FindFile("Please Locate hydrologic_toolbox_data_retrieval_cli.exe", "hydrologic_toolbox_data_retrieval_cli.exe")  'hard code for debug
+        End If
+        If IO.File.Exists(lWaterToolboxExe) Then
+            If lWaterToolboxExe.ToLowerInvariant().EndsWith("hydrologic_toolbox_data_retrieval_cli.exe") Then
+                'need code here to turn the XML query into the args needed for hydrologic_toolbox_data_retrieval_cli
+                lQuery = " xml-compat --debug-log hydrologic_toolbox_data_retrieval_cli_debug.log --xml " & lQuery
+                Dim lArgs As String = lQuery
+                'do some string manipulations for compatibility
+                lArgs = ReplaceString(lArgs, "<fun", """<fun")
+                lArgs = ReplaceString(lArgs, "</function>", "</function>""")
+                Dim lProcess As New System.Diagnostics.Process
+                With lProcess.StartInfo
+                    .FileName = lWaterToolboxExe
+                    .WorkingDirectory = IO.Path.GetDirectoryName(lWaterToolboxExe)
+                    .CreateNoWindow = True
+                    .UseShellExecute = False
+                    If Not String.IsNullOrEmpty(lArgs) Then .Arguments = lArgs
+                    .RedirectStandardOutput = True
+                    .RedirectStandardError = True
+                    Dim q As New System.Text.StringBuilder
+                    lProcess.Start()
+                    Logger.Dbg(lArgs, "Debug")
+                    q.Append(lProcess.StandardOutput.ReadToEnd())
+                    While Not lProcess.HasExited
+                        q.Append(lProcess.StandardOutput.ReadToEnd())
+                    End While
+                    lResult = q.ToString()
+                    Logger.Dbg(lResult, "Debug")
+                End With
+            End If
+        End If
+
         If lResult Is Nothing Then
             Logger.Dbg("QueryResult:Nothing")
         Else
@@ -67,11 +102,15 @@ Public Class clsBatchUtil
             If lResult.Length = 0 Then
                 If lSilentSuccess Then Logger.Msg("Download Complete", "Data Download")
             ElseIf lResult.Contains("<success>") Then
-                'open it in the main program
+                If lResult.Contains("type=""CSV""") Then
+                    lResult = lResult.Replace("type=""CSV""", "type=""USGS CSV""")
+                End If
             Else
                 Logger.Msg(atcUtility.ReadableFromXML(lResult), "Data Download")
             End If
         End If
+        Logger.Status("HIDE")
+        System.Windows.Forms.Cursor.Current = System.Windows.Forms.Cursors.Default
     End Sub
 
     Public Shared Function ReadTSFromRDB(ByVal aRDBFile As String, Optional ByVal aFindThese As atcDataAttributes = Nothing) As atcTimeseriesGroup

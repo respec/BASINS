@@ -29,7 +29,13 @@ Public Class frmBatchMap
     Private ReadOnly Property GetDataFileFullPath(ByVal aStationId As String) As String
         Get
             If IO.Directory.Exists(pDataPath) Then
-                Return IO.Path.Combine(pDataPath, "NWIS\NWIS_discharge_" & aStationId & ".rdb")
+                'return rdb name if that file exists for legacy purposes, otherwise return csv
+                Dim lTemp As String = IO.Path.Combine(pDataPath, "NWIS\NWIS_discharge_" & aStationId & ".rdb")
+                If FileExists(lTemp) Then
+                    Return lTemp
+                Else
+                    Return IO.Path.Combine(pDataPath, "discharge_" & aStationId & ".csv")
+                End If
             Else
                 Return ""
             End If
@@ -180,7 +186,12 @@ Public Class frmBatchMap
                 For Each lStationNode As System.Windows.Forms.TreeNode In node.Nodes
                     Dim lstationId As String = lStationNode.Text
                     Dim lDataPath As String = GetDataFileFullPath(lstationId)
-                    Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                    Dim lTsGroupTemp As atcTimeseriesGroup
+                    If FileExt(lDataPath).ToLower = "rdb" Then
+                        lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                    Else
+                        lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(lDataPath, lArgs)
+                    End If
                     If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                         lTsGroup.Add(lTsGroupTemp(0))
                         LogStationInfo(lTsGroupTemp(0), lstationId, lDataPath)
@@ -286,7 +297,7 @@ Public Class frmBatchMap
 
                     Dim lDataLoaded As Boolean = False
                     For Each lDS As atcDataSource In atcDataManager.DataSources
-                        If lDS.Name.ToString.Contains("USGS RDB") Then
+                    If lDS.Name.ToString.Contains("USGS RDB") Or lDS.Name.ToString.Contains("USGS CSV") Then
                             Dim lTsCons As String = ""
                             For Each lTs As atcTimeseries In lDS.DataSets
                                 lTsCons = lTs.Attributes.GetValue("Constituent").ToString()
@@ -304,7 +315,12 @@ Public Class frmBatchMap
                     Next
                     If Not lDataLoaded Then
                         Dim lDataPath As String = GetDataFileFullPath(lstationId)
-                        Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                        Dim lTsGroupTemp As atcTimeseriesGroup
+                        If FileExt(lDataPath).ToLower = "rdb" Then
+                            lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                        Else
+                            lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(lDataPath, lArgs)
+                        End If
                         If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                             lTsGroup.Add(lTsGroupTemp(0).Clone)
                             LogStationInfo(lTsGroupTemp(0), lstationId, lDataPath)
@@ -657,6 +673,21 @@ Public Class frmBatchMap
             End If
         Next
 
+        'And get all csvs from the folder
+        AddFilesInDir(lFiles, pDataPath, False, "*.csv")
+        For Each lFile As String In lFiles
+            Dim lName As String = FilenameNoExt(FilenameNoPath(lFile)).ToLower()
+            Dim lStationID As String = ""
+            If lName.StartsWith("discharge_") Then
+                lStationID = lName.Substring("discharge_".Length)
+            End If
+            If Not String.IsNullOrEmpty(lStationID) AndAlso
+               lStationID.Length = 8 AndAlso
+               Not listStations.Contains(lStationID) Then
+                listStations.Add(lStationID)
+            End If
+        Next
+
         For Each lStationID As String In listStations
             pListStations.Add(lStationID)
         Next
@@ -676,7 +707,7 @@ Public Class frmBatchMap
     Private Sub txtDataDir_GotFocus(sender As Object, e As EventArgs) Handles txtDataDir.GotFocus
         Dim lVisibleTime As Integer = 5000  'In milliseconds
         Dim ltt As ToolTip = New ToolTip()
-        ltt.Show("This is a directory that has data files in a 'NWIS' subdirectory", sender, 0, 15, lVisibleTime)
+        'ltt.Show("This is a directory that has data files in a 'NWIS' subdirectory", sender, 0, 15, lVisibleTime)
     End Sub
 
     Private Sub btnDownload_Click(ByVal sender As System.Object, ByVal e As System.EventArgs) Handles btnDownload.Click
@@ -713,7 +744,7 @@ Public Class frmBatchMap
                     Logger.Msg("Data files already exists in " & pDataPath, "Batch Map:Download")
                 End If
             Catch ex As Exception
-                Logger.Msg("Some issues occurred during download, please examine the RDB files in data directory:" & vbCrLf & _
+                Logger.Msg("Some issues occurred during download, please examine the rdb/csv files in data directory:" & vbCrLf &
                            pDataPath, "Batch Map")
                 Return
             End Try
@@ -759,7 +790,12 @@ Public Class frmBatchMap
         Dim lArgs As New atcDataAttributes()
         lArgs.Add("Constituent", "streamflow,flow")
         Try
-            Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(aDataPath, lArgs)
+            Dim lTsGroupTemp As atcTimeseriesGroup
+            If FileExt(aDataPath).ToLower = "rdb" Then
+                lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(aDataPath, lArgs)
+            Else
+                lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(aDataPath, lArgs)
+            End If
             If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                 If String.Compare(lTsGroupTemp(0).Attributes.GetValue("Constituent").ToString(), "flow", True) = 0 Then
                     lTsGroupTemp(0).Attributes.SetValue("Constituent", "Streamflow")
@@ -848,7 +884,12 @@ Public Class frmBatchMap
                             Dim lArgs As New atcDataAttributes()
                             lArgs.Add("Constituent", "streamflow")
                             Dim lDataPath As String = GetDataFileFullPath(lArr(0))
-                            Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                            Dim lTsGroupTemp As atcTimeseriesGroup
+                            If FileExt(lDataPath).ToLower = "rdb" Then
+                                lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                            Else
+                                lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(lDataPath, lArgs)
+                            End If
                             If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                                 LogStationInfo(lTsGroupTemp(0), lArr(0), lDataPath)
                                 If lNeedToSetDates Then lTsGroup4Dates.Add(lTsGroupTemp(0))
@@ -904,7 +945,7 @@ Public Class frmBatchMap
 
                 Dim lDataLoaded As Boolean = False
                 For Each lDS As atcDataSource In atcDataManager.DataSources
-                    If lDS.Name.ToString.Contains("USGS RDB") Then
+                    If lDS.Name.ToString.Contains("USGS RDB") Or lDS.Name.ToString.Contains("USGS CSV") Then
                         For Each lTs As atcTimeseries In lDS.DataSets
                             If lTs.Attributes.GetValue("Location") = lstationId AndAlso
                                lTs.Attributes.GetValue("Constituent").ToString.ToLower = "streamflow" Then
@@ -916,7 +957,12 @@ Public Class frmBatchMap
                 Next
                 If Not lDataLoaded Then
                     Dim lDataPath As String = GetDataFileFullPath(lstationId)
-                    Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                    Dim lTsGroupTemp As atcTimeseriesGroup
+                    If FileExt(lDataPath).ToLower = "rdb" Then
+                        lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                    Else
+                        lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(lDataPath, lArgs)
+                    End If
                     If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                         lTsGroup.Add(lTsGroupTemp(0).Clone)
                     End If
@@ -1052,7 +1098,7 @@ Public Class frmBatchMap
 
             Dim lDataLoaded As Boolean = False
             For Each lDS As atcDataSource In atcDataManager.DataSources
-                If lDS.Name.ToString.Contains("USGS RDB") Then
+                If lDS.Name.ToString.Contains("USGS RDB") Or lDS.Name.ToString.Contains("USGS CSV") Then
                     Dim lTsCons As String = ""
                     For Each lTs As atcTimeseries In lDS.DataSets
                         lTsCons = lTs.Attributes.GetValue("Constituent").ToString()
@@ -1070,7 +1116,12 @@ Public Class frmBatchMap
             Next
             If Not lDataLoaded Then
                 Dim lDataPath As String = GetDataFileFullPath(lstationId)
-                Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                Dim lTsGroupTemp As atcTimeseriesGroup
+                If FileExt(lDataPath).ToLower = "rdb" Then
+                    lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                Else
+                    lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(lDataPath, lArgs)
+                End If
                 If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                     lTsGroup.Add(lTsGroupTemp(0).Clone)
                     LogStationInfo(lTsGroupTemp(0), lstationId, lDataPath)
@@ -1132,7 +1183,12 @@ Public Class frmBatchMap
         For Each lStationNode As System.Windows.Forms.TreeNode In node.Nodes
             Dim lstationId As String = lStationNode.Text
             Dim lDataPath As String = GetDataFileFullPath(lstationId)
-            Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+            Dim lTsGroupTemp As atcTimeseriesGroup
+            If FileExt(lDataPath).ToLower = "rdb" Then
+                lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+            Else
+                lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(lDataPath, lArgs)
+            End If
             If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                 lTsGroup.Add(lTsGroupTemp(0))
             End If
@@ -1175,7 +1231,12 @@ Public Class frmBatchMap
                             Logger.Progress("reading station: " & lStationID, lStnCtr, lTotalStations)
                             If Not String.IsNullOrEmpty(lStationID) AndAlso lStationID.Length = 8 Then
                                 Dim lDataPath As String = GetDataFileFullPath(lStationID)
-                                Dim lTsGroupTemp As atcTimeseriesGroup = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                                Dim lTsGroupTemp As atcTimeseriesGroup
+                                If FileExt(lDataPath).ToLower = "rdb" Then
+                                    lTsGroupTemp = clsBatchUtil.ReadTSFromRDB(lDataPath, lArgs)
+                                Else
+                                    lTsGroupTemp = clsBatchUtil.ReadTSFromCSV(lDataPath, lArgs)
+                                End If
                                 If lTsGroupTemp IsNot Nothing AndAlso lTsGroupTemp.Count > 0 Then
                                     lTsGroup.Add(lTsGroupTemp(0))
                                     LogStationInfo(lTsGroupTemp(0), lStationID, lDataPath)
